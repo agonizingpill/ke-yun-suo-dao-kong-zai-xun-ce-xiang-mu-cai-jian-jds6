@@ -30,6 +30,21 @@
 
 新版本进入试行后，早晚班回执须来自同车型且日期晚于训练截止日，覆盖全部保留项。每班只允许一个待审或已审回执；班长退回时原回执可补交。签发时同事务锁车型和面板、检查锁定项和两班复核、归档旧影子版。签发不会改动班次登记要求。
 
+## 复看核对与漏看统计
+
+为回答“少看几个项目会多漏多少该复看的录像”，每一趟读数可按**当时选中的面板**保存两版预测：`compact`（裁减版，只用该面板保留项）和 `full`（全项版，全部项目）。
+
+- 登记 `POST /runs` 时 `camera_review` 可省略（不必填结论）；可带 `panel_id`，也可随单提交 `compact`/`full` 或 `predictions`。
+- 复看员（任何登录岗位，演示中为 qin）通过 `POST /runs/{run_id}/conclusion`（兼容 `/conclusions`、`/reviews`、`/camera-review`、`/conclude` 等别名）提交布尔结论。**交结论前所有预测读取都被隐藏**：`GET /runs/{id}/predictions` 返回 `visible:false` 与空列表，`GET /predictions?run_id=` 返回 `[]`。
+- 结论落库的瞬间裁决计分资格：只有裁减、全项两版预测都已**先于结论存齐**，该趟才 `scored=true`，并把两版预测值与原 `panel_id` 冻结到结论上；否则结论照收，但 `scored=false` **永久不计分**，事后补来的预测不能复活。
+- 结论与预测并发提交时，先锁该趟记录，再以全局自增凭据 `fact_orders` 的实际落库先后裁决；同版预测/重复结论靠唯一约束 + 冲突重读保证“先存的为准”，并发请求不会产生重复行或 5xx。
+- 晚到的复看结论按冻结的原预测核对；预测与原面板绑定，之后更换试行面板不影响核对。
+- 漏看 = 结论为“该复看”而该版预测为“无需复看”。`GET /scoreboard`（兼容 `/trials/scoreboard`、`/trials/stats`、`/trials/misses` 等）按 `dawn`/`dusk` 给出 `compact_misses`（裁减漏几趟）、`full_misses`（全项漏几趟）和 `compared`（两版一起比了几趟，即计分趟数），并附 `totals`、`by_shift` 与逐趟 `items`；可用 `?panel_id=`（按面板所属车型）、`?series_id=`、`?shift=dawn|dusk` 过滤。
+- `POST /runs/{id}/predict` 会用同车型带标签历史班次现场拟合 StandardScaler + LinearSVC，生成两版预测；样本或缺项不足时对应版本缺席，由上述规则处理，绝不阻断登记。
+
+前端“双班试行”页顶部即按早、晚两班展示这三个数字，班板内是复看员盲核表单与提交后揭晓的两版预测。
+
+
 ## 运行
 
 ```sh

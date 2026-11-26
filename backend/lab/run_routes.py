@@ -5,7 +5,7 @@ from .auth import Current, Db, Technician
 from .constants import Shift
 from .run_models import WatchRun
 from .run_schema import RunEntry
-from .run_service import normalize_run, record_run
+from .run_service import attach_embedded, normalize_run, record_run
 
 router = APIRouter(prefix="/runs", tags=["班次记录"])
 
@@ -22,4 +22,7 @@ def runs(db: Db, _operator: Current, series_id: int | None = None, shift: Shift 
 
 @router.post("", status_code=201)
 def add(body: RunEntry, db: Db, operator: Technician):
-    return normalize_run(record_run(db, body, operator.username))
+    row = record_run(db, body, operator.username)
+    attach_embedded(db, body, row, operator)
+    db.refresh(row)
+    return normalize_run(row)

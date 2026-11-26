@@ -18,7 +18,10 @@ class WatchRun(Base):
     ref: Mapped[str] = mapped_column(String(28))
     day: Mapped[date] = mapped_column(Date, index=True)
     shift: Mapped[str] = mapped_column(String(10))
-    camera_review: Mapped[bool] = mapped_column(Boolean)
+    # 登记读数时可以不填复看结论，由复看员之后单独提交。
+    camera_review: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    # 登记当时页面选中的试行面板，两版预测按它生成并冻结。
+    panel_id: Mapped[int | None] = mapped_column(ForeignKey("panels.id"), nullable=True)
     recorder: Mapped[str] = mapped_column(String(32))
     marks: Mapped[list["CheckMark"]] = relationship(cascade="all, delete-orphan", lazy="selectin")
 
